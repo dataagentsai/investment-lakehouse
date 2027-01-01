@@ -1,0 +1,46 @@
+{
+  "name": "pl_ingest",
+  "properties": {
+    "parameters": {"run_date": {"type": "String"}, "databricks_job_id": {"type": "String"}},
+    "activities": [
+      {
+        "name": "lkp_datasets",
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {"type": "AzurePostgreSqlSource", "query": "SELECT * FROM ingest.datasets_to_load()"},
+          "dataset": {"referenceName": "ds_postgres_metadata", "type": "DatasetReference"},
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "fe_dataset",
+        "type": "ForEach",
+        "dependsOn": [{"activity": "lkp_datasets", "dependencyConditions": ["Succeeded"]}],
+        "typeProperties": {
+          "items": {"type": "Expression", "value": "@activity('lkp_datasets').output.value"},
+          "activities": [
+            {
+              "name": "ex_ingest_one",
+              "type": "ExecutePipeline",
+              "typeProperties": {
+                "pipeline": {"referenceName": "pl_ingest_one", "type": "PipelineReference"},
+                "parameters": {"item": "@item()", "run_date": "@pipeline().parameters.run_date"},
+                "waitOnCompletion": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "dbx_medallion",
+        "type": "DatabricksJob",
+        "dependsOn": [{"activity": "fe_dataset", "dependencyConditions": ["Succeeded"]}],
+        "linkedServiceName": {"referenceName": "ls_databricks", "type": "LinkedServiceReference"},
+        "typeProperties": {
+          "jobId": {"type": "Expression", "value": "@pipeline().parameters.databricks_job_id"},
+          "jobParameters": {"catalog": "invest"}
+        }
+      }
+    ]
+  }
+}

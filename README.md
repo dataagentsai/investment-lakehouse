@@ -14,7 +14,8 @@ flowchart LR
 | `config/feeds.json` | One entry per feed: keys, rules, owner |
 | `src/` | Sample data and the silver and gold logic |
 | `notebooks/` | Six steps, run in order by one job |
-| `sql/` | Queries for the SQL warehouse |
+| `sql/` | Queries, materialized views, governance, Postgres metadata store (not run) |
+| `adf/` | Data Factory ingestion pipelines (design, not deployed) |
 | `tests/` | Table-driven tests, no cluster needed |
 
 ## File formats

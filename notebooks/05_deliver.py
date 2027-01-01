@@ -1,5 +1,6 @@
 # Databricks notebook source
-# MAGIC %md ## 05 Deliver: a file for other teams, and read access for consumers
+# MAGIC %md ## 05 Deliver: a file for other teams
+# MAGIC Read access is set in `sql/governance.sql`: consumers get views, not tables.
 
 # COMMAND ----------
 
@@ -14,9 +15,3 @@ report = spark.sql(f"""
     JOIN {CATALOG}.gold.dim_security s USING (isin)
     JOIN {CATALOG}.gold.dim_account a USING (account_id)""")
 report.coalesce(1).write.mode("overwrite").option("header", "true").csv(f"{OUTBOUND}/positions")
-
-# COMMAND ----------
-
-# Consumers see gold only, never bronze or silver
-spark.sql(f"GRANT USE CATALOG ON CATALOG {CATALOG} TO `account users`")
-spark.sql(f"GRANT USE SCHEMA, SELECT ON SCHEMA {CATALOG}.gold TO `account users`")

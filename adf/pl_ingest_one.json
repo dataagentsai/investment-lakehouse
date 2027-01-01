@@ -1,0 +1,66 @@
+{
+  "name": "pl_ingest_one",
+  "properties": {
+    "parameters": {"item": {"type": "Object"}, "run_date": {"type": "String"}},
+    "variables": {"folder": {"type": "String"}},
+    "activities": [
+      {
+        "name": "set_folder",
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "folder",
+          "value": {"type": "Expression", "value": "@concat(pipeline().parameters.item.source,'/',pipeline().parameters.item.dataset,'/',formatDateTime(pipeline().parameters.run_date,'yyyy/MM/dd'))"}
+        }
+      },
+      {
+        "name": "scr_start_run",
+        "type": "Script",
+        "dependsOn": [{"activity": "set_folder", "dependencyConditions": ["Succeeded"]}],
+        "linkedServiceName": {"referenceName": "ls_postgres_metadata", "type": "LinkedServiceReference"},
+        "typeProperties": {"scripts": [{"type": "Query", "text": {"type": "Expression",
+          "value": "@concat('SELECT ingest.start_run(''', pipeline().parameters.item.source, ''', ''', pipeline().parameters.item.dataset, ''')')"}}]}
+      },
+      {
+        "name": "sw_type",
+        "type": "Switch",
+        "dependsOn": [{"activity": "scr_start_run", "dependencyConditions": ["Succeeded"]}],
+        "typeProperties": {
+          "on": {"type": "Expression", "value": "@pipeline().parameters.item.type"},
+          "cases": [
+            {"value": "file", "activities": [{"name": "cp_file", "type": "Copy",
+              "inputs": [{"referenceName": "ds_sftp_binary", "type": "DatasetReference", "parameters": {"folder": "@pipeline().parameters.item.object"}}],
+              "outputs": [{"referenceName": "ds_adls_binary", "type": "DatasetReference", "parameters": {"folder": "@variables('folder')"}}],
+              "typeProperties": {"source": {"type": "BinarySource"}, "sink": {"type": "BinarySink"}}}]},
+            {"value": "api", "activities": [{"name": "cp_api", "type": "Copy",
+              "inputs": [{"referenceName": "ds_rest", "type": "DatasetReference", "parameters": {"path": "@pipeline().parameters.item.object"}}],
+              "outputs": [{"referenceName": "ds_adls_json", "type": "DatasetReference", "parameters": {"folder": "@variables('folder')"}}],
+              "typeProperties": {"source": {"type": "RestSource"}, "sink": {"type": "JsonSink"}}}]},
+            {"value": "database", "activities": [{"name": "cp_database", "type": "Copy",
+              "inputs": [{"referenceName": "ds_source_db", "type": "DatasetReference"}],
+              "outputs": [{"referenceName": "ds_adls_parquet", "type": "DatasetReference", "parameters": {"folder": "@variables('folder')"}}],
+              "typeProperties": {
+                "source": {"type": "AzurePostgreSqlSource", "query": {"type": "Expression",
+                  "value": "@concat('SELECT * FROM ', pipeline().parameters.item.object, ' WHERE updated_at > ''', pipeline().parameters.item.watermark, '''')"}},
+                "sink": {"type": "ParquetSink"}}}]}
+          ]
+        }
+      },
+      {
+        "name": "scr_succeeded",
+        "type": "Script",
+        "dependsOn": [{"activity": "sw_type", "dependencyConditions": ["Succeeded"]}],
+        "linkedServiceName": {"referenceName": "ls_postgres_metadata", "type": "LinkedServiceReference"},
+        "typeProperties": {"scripts": [{"type": "Query", "text": {"type": "Expression",
+          "value": "@concat('SELECT ingest.finish_run(', activity('scr_start_run').output.resultSets[0].rows[0].start_run, ', ''succeeded'', NULL, ''', variables('folder'), ''', ''', pipeline().parameters.run_date, ''')')"}}]}
+      },
+      {
+        "name": "scr_failed",
+        "type": "Script",
+        "dependsOn": [{"activity": "sw_type", "dependencyConditions": ["Failed"]}],
+        "linkedServiceName": {"referenceName": "ls_postgres_metadata", "type": "LinkedServiceReference"},
+        "typeProperties": {"scripts": [{"type": "Query", "text": {"type": "Expression",
+          "value": "@concat('SELECT ingest.finish_run(', activity('scr_start_run').output.resultSets[0].rows[0].start_run, ', ''failed'', 0, NULL)')"}}]}
+      }
+    ]
+  }
+}
