@@ -1,0 +1,103 @@
+[
+  {
+    "name": "vendor_a",
+    "owner": "market data team",
+    "format": "csv",
+    "keys": [
+      "isin"
+    ],
+    "isin_column": "isin",
+    "rules": [
+      {
+        "name": "missing_name",
+        "must_be_true": "name is not null"
+      },
+      {
+        "name": "bad_asset_class",
+        "must_be_true": "asset_class in ('EQUITY', 'BOND')"
+      },
+      {
+        "name": "bad_currency",
+        "must_be_true": "currency in ('USD', 'EUR', 'GBP', 'INR')"
+      },
+      {
+        "name": "bond_without_dates",
+        "must_be_true": "asset_class != 'BOND' or (coupon is not null and maturity_date is not null)"
+      },
+      {
+        "name": "maturity_before_issue",
+        "must_be_true": "asset_class != 'BOND' or try_cast(maturity_date as date) > try_cast(issue_date as date)"
+      }
+    ]
+  },
+  {
+    "name": "vendor_b",
+    "owner": "market data team",
+    "format": "csv",
+    "keys": [
+      "isin"
+    ],
+    "isin_column": "isin",
+    "rules": [
+      {
+        "name": "missing_name",
+        "must_be_true": "name is not null"
+      },
+      {
+        "name": "bad_asset_class",
+        "must_be_true": "asset_class in ('EQUITY', 'BOND')"
+      },
+      {
+        "name": "bad_currency",
+        "must_be_true": "currency in ('USD', 'EUR', 'GBP', 'INR')"
+      }
+    ]
+  },
+  {
+    "name": "prices",
+    "owner": "market data team",
+    "format": "csv",
+    "keys": [
+      "isin",
+      "as_of_date"
+    ],
+    "isin_column": "isin",
+    "rules": [
+      {
+        "name": "bad_price",
+        "must_be_true": "try_cast(price as double) > 0"
+      }
+    ]
+  },
+  {
+    "name": "accounts",
+    "owner": "client data team",
+    "format": "csv",
+    "keys": [
+      "account_id"
+    ],
+    "rules": [
+      {
+        "name": "missing_account",
+        "must_be_true": "account_id is not null"
+      }
+    ]
+  },
+  {
+    "name": "positions",
+    "owner": "operations team",
+    "format": "csv",
+    "keys": [
+      "account_id",
+      "isin",
+      "as_of_date"
+    ],
+    "isin_column": "isin",
+    "rules": [
+      {
+        "name": "bad_quantity",
+        "must_be_true": "try_cast(quantity as double) is not null"
+      }
+    ]
+  }
+]
