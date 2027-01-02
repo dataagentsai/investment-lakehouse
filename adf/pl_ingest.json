@@ -1,13 +1,18 @@
 {
   "name": "pl_ingest",
   "properties": {
-    "parameters": {"run_date": {"type": "String"}, "databricks_job_id": {"type": "String"}},
+    "parameters": {
+      "load_group": {"type": "String", "defaultValue": "all"},
+      "run_date": {"type": "String"},
+      "run_medallion": {"type": "Bool", "defaultValue": true},
+      "databricks_job_id": {"type": "String"}
+    },
     "activities": [
       {
         "name": "lkp_datasets",
         "type": "Lookup",
         "typeProperties": {
-          "source": {"type": "AzurePostgreSqlSource", "query": "SELECT * FROM ingest.datasets_to_load()"},
+          "source": {"type": "AzurePostgreSqlSource", "query": {"type": "Expression", "value": "@concat('SELECT * FROM ingest.datasets_to_load(''', pipeline().parameters.load_group, ''')')"}},
           "dataset": {"referenceName": "ds_postgres_metadata", "type": "DatasetReference"},
           "firstRowOnly": false
         }
@@ -32,13 +37,22 @@
         }
       },
       {
-        "name": "dbx_medallion",
-        "type": "DatabricksJob",
+        "name": "if_run_medallion",
+        "type": "IfCondition",
         "dependsOn": [{"activity": "fe_dataset", "dependencyConditions": ["Succeeded"]}],
-        "linkedServiceName": {"referenceName": "ls_databricks", "type": "LinkedServiceReference"},
         "typeProperties": {
-          "jobId": {"type": "Expression", "value": "@pipeline().parameters.databricks_job_id"},
-          "jobParameters": {"catalog": "invest"}
+          "expression": {"type": "Expression", "value": "@pipeline().parameters.run_medallion"},
+          "ifTrueActivities": [
+            {
+              "name": "dbx_medallion",
+              "type": "DatabricksJob",
+              "linkedServiceName": {"referenceName": "ls_databricks", "type": "LinkedServiceReference"},
+              "typeProperties": {
+                "jobId": {"type": "Expression", "value": "@pipeline().parameters.databricks_job_id"},
+                "jobParameters": {"catalog": "invest"}
+              }
+            }
+          ]
         }
       }
     ]

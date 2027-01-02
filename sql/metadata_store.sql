@@ -16,6 +16,7 @@ CREATE TABLE ingest.dataset (
     format    text NOT NULL,
     object    text NOT NULL,           -- folder, endpoint or table to pull
     watermark text NOT NULL DEFAULT '1900-01-01',
+    load_group text NOT NULL,          -- which schedule pulls it: reference, prices, positions
     PRIMARY KEY (source, dataset)
 );
 
@@ -32,13 +33,13 @@ CREATE TABLE ingest.run_log (
 );
 
 -- What should be loaded now?
-CREATE FUNCTION ingest.datasets_to_load()
+CREATE FUNCTION ingest.datasets_to_load(p_group text DEFAULT 'all')
 RETURNS TABLE (source text, dataset text, type text, format text, connection text,
                secret_name text, object text, watermark text)
 LANGUAGE sql AS $$
     SELECT s.source, d.dataset, s.type, d.format, s.connection, s.secret_name, d.object, d.watermark
     FROM ingest.source s JOIN ingest.dataset d USING (source)
-    WHERE s.enabled
+    WHERE s.enabled AND p_group IN ('all', d.load_group)
     ORDER BY 1, 2
 $$;
 
@@ -70,9 +71,9 @@ INSERT INTO ingest.source (source, type, connection, secret_name) VALUES
     ('account_master', 'database', 'db.example.com',          'db-account-master'),
     ('custodian',      'file',     'sftp.example.com',        'sftp-custodian');
 
-INSERT INTO ingest.dataset (source, dataset, format, object) VALUES
-    ('bloomberg',      'securities', 'csv',     '/outbound/securities'),
-    ('refinitiv',      'securities', 'json',    '/v1/securities'),
-    ('ice',            'prices',     'csv',     '/outbound/prices'),
-    ('account_master', 'accounts',   'parquet', 'public.accounts'),
-    ('custodian',      'positions',  'csv',     '/outbound/positions');
+INSERT INTO ingest.dataset (source, dataset, format, object, load_group) VALUES
+    ('bloomberg',      'securities', 'csv',     '/outbound/securities', 'reference'),
+    ('refinitiv',      'securities', 'json',    '/v1/securities', 'reference'),
+    ('ice',            'prices',     'csv',     '/outbound/prices', 'prices'),
+    ('account_master', 'accounts',   'parquet', 'public.accounts', 'reference'),
+    ('custodian',      'positions',  'csv',     '/outbound/positions', 'positions');

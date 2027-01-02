@@ -1,0 +1,43 @@
+{
+  "name": "tr_positions",
+  "properties": {
+    "type": "ScheduleTrigger",
+    "typeProperties": {
+      "recurrence": {
+        "frequency": "Week",
+        "interval": 1,
+        "startTime": "2027-01-04T22:00:00Z",
+        "timeZone": "UTC",
+        "schedule": {
+          "weekDays": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "hours": [
+            22
+          ],
+          "minutes": [
+            0
+          ]
+        }
+      }
+    },
+    "pipelines": [
+      {
+        "pipelineReference": {
+          "referenceName": "pl_ingest",
+          "type": "PipelineReference"
+        },
+        "parameters": {
+          "load_group": "positions",
+          "run_date": "@formatDateTime(trigger().scheduledTime,'yyyy-MM-dd')",
+          "run_medallion": true,
+          "databricks_job_id": "<your job id>"
+        }
+      }
+    ]
+  }
+}
